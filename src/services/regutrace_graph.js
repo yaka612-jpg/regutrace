@@ -421,13 +421,19 @@ export async function getProjectDhfMatrix(projectKey) {
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({
       jql: `project = "${safeProj}" ORDER BY created DESC`,
-      maxResults: 12,
+      maxResults: 30,
       fields: ['summary', 'status', 'labels'],
     }),
   });
   if (!res.ok) throw new Error(`Project search failed (${res.status})`);
   const data = await res.json();
-  const issues = data.issues || [];
+  // Only GxP / MedTech design-control items belong in this matrix (skip unrelated tickets
+  // from other apps or workflows that happen to live in the same Jira project).
+  const GXP_SIGNAL = /(\bLOT-|\bDHF\b|\bCAPA\b|\bSOP-|\bVAL-|design (input|control)|ISO\s*(13485|14971)|21\s*CFR)/i;
+  const issues = (data.issues || []).filter((it) => {
+    const labels = (it.fields?.labels || []).map((l) => String(l).toLowerCase());
+    return labels.includes('regutrace') || GXP_SIGNAL.test(it.fields?.summary || '');
+  });
 
   const rows = [];
   for (const item of issues.slice(0, 8)) {
