@@ -1,0 +1,7 @@
+node_modules/
+.tools/
+.env
+.env.*
+*.secret
+docs/*.mp4
+.DS_Store

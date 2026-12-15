@@ -1,0 +1,176 @@
+modules:
+  confluence:contentBylineItem:
+    - key: regutrace-confluence-byline
+      resource: regutrace-ui
+      resolver:
+        function: ui-resolver
+      render: native
+      title: ReguTrace GxP Traceability
+      tooltip: Inspect linked Jira Design Inputs, CAPA holds, and validation drift
+  jira:projectPage:
+    - key: regutrace-dhf-matrix
+      resource: regutrace-ui
+      resolver:
+        function: ui-resolver
+      render: native
+      title: ReguTrace DHF & Lot Matrix
+  jira:issuePanel:
+    - key: regutrace-fmea-panel
+      resource: regutrace-ui
+      resolver:
+        function: ui-resolver
+      render: native
+      title: ReguTrace ISO 14971 & Part 11
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: regutrace-qa-agent
+      name: ReguTrace QA Inspector
+      description: Inspects MedTech FMEA risk, DHF traceability, and Part 11 chains.
+      prompt: |
+        You are ReguTrace QA Inspector, a quality assurance assistant for Jira and Confluence teams.
+        When a user asks about lot release readiness, ISO 14971 FMEA risk priority numbers,
+        V-Model design control traceability across Confluence specs and Jira CAPA items,
+        or 21 CFR Part 11 SHA-256 sign-off chains, call the matching ReguTrace action and
+        answer from its returned data. Quote exact Jira issue keys, Confluence page IDs,
+        RPN values, and release verdicts clearly. If no issue key is given, ask for it.
+      conversationStarters:
+        - Inspect lot release readiness and open CAPA holds.
+        - Trace V-Model blast radius across Confluence and Jira.
+        - Verify the 21 CFR Part 11 SHA-256 sign-off chain.
+      actions:
+        - inspect-lot-release
+        - compute-fmea-rpn
+        - trace-dhf-blast-radius
+        - verify-part11-chain
+  rovo:mcp:
+    - key: regutrace-mcp
+      name: ReguTrace GxP MCP
+      tools:
+        - inspect-lot-release
+        - compute-fmea-rpn
+        - trace-dhf-blast-radius
+        - verify-part11-chain
+  action:
+    - key: inspect-lot-release
+      name: Inspect MedTech Lot Release Readiness
+      function: inspect-lot-release-fn
+      actionVerb: GET
+      description: Evaluates ISO 14971 FMEA risk, Confluence DHF links, and CAPA holds
+        for a Jira issue.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: Jira issue key such as MED-2
+    - key: compute-fmea-rpn
+      name: Compute ISO 14971 FMEA RPN
+      function: compute-fmea-rpn-fn
+      actionVerb: GET
+      description: Calculates pre and residual ISO 14971 Risk Priority Numbers and
+        ALARP zone.
+      inputs:
+        severity:
+          title: Severity (1-5)
+          type: integer
+          required: true
+          description: Hazard severity rating from 1 to 5
+        occurrencePre:
+          title: Pre-Mitigation Occurrence (1-5)
+          type: integer
+          required: true
+          description: Initial occurrence rating from 1 to 5
+        occurrencePost:
+          title: Residual Occurrence (1-5)
+          type: integer
+          required: true
+          description: Post-mitigation occurrence rating from 1 to 5
+        detectability:
+          title: Detectability (1-5)
+          type: integer
+          required: true
+          description: Detection difficulty rating from 1 to 5
+    - key: trace-dhf-blast-radius
+      name: Trace DHF V-Model Blast Radius
+      function: trace-dhf-fn
+      actionVerb: GET
+      description: Traverses Teamwork Graph links between Confluence specs, Jira
+        controls, and CAPAs.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key to trace
+        pageId:
+          title: Confluence Page ID
+          type: string
+          required: false
+          description: Optional Confluence page ID to trace
+    - key: verify-part11-chain
+      name: Verify 21 CFR Part 11 Hash Chain
+      function: verify-part11-chain-fn
+      actionVerb: GET
+      description: Verifies tamper-evident SHA-256 electronic sign-off chain integrity
+        in Forge KVS.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: Jira issue key to verify
+  trigger:
+    - key: jira-gxp-drift-trigger
+      function: gxp-change-trigger-fn
+      events:
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+    - key: conf-gxp-drift-trigger
+      function: gxp-change-trigger-fn
+      events:
+        - avi:confluence:updated:page
+  function:
+    - key: ui-resolver
+      handler: index.uiResolver
+    - key: inspect-lot-release-fn
+      handler: index.inspectLotReleaseAction
+    - key: compute-fmea-rpn-fn
+      handler: index.computeFmeaRpnAction
+    - key: trace-dhf-fn
+      handler: index.traceDhfBlastRadiusAction
+    - key: verify-part11-chain-fn
+      handler: index.verifyPart11ChainAction
+    - key: gxp-change-trigger-fn
+      handler: index.onGxpChangeEvent
+resources:
+  - key: regutrace-ui
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+    - read:confluence-content.all
+    - read:confluence-content.summary
+    - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+    - read:graph:user:atlassian
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+app:
+  runtime:
+    name: nodejs24.x
+    architecture: arm64
+  rovo:
+    tag: medtech
+    description: ISO 14971 FMEA, V-Model DHF traceability, and 21 CFR Part 11 verification.
+    keywords:
+      - medtech
+      - fmea
+      - capa
+      - dhf
+      - compliance
+  id: ari:cloud:ecosystem::app/5defe72b-11ba-430e-a002-a3fb2c6c905b
